@@ -215,6 +215,18 @@ RSpec.describe Ticket::PerformChanges::Action::TicketDistribution, :aggregate_fa
       expect(Rails.logger).to have_received(:error).with(match(%r{foo}))
       expect(ticket.reload.owner_id).to eq(n1_user.id)
     end
+
+    # A trigger saved before the validator refused it: the triggers after it still have to run.
+    [nil, ['handover']].each do |execution_data|
+      it "logs and returns false when the action data is #{execution_data.inspect}" do
+        allow(Rails.logger).to receive(:error).and_call_original
+        action = described_class.new(ticket, execution_data, { performable: macro, origin: 'trigger', context_data: nil, user_id: n1_user.id })
+
+        expect(action.execute).to be(false)
+        expect(Rails.logger).to have_received(:error).with(match(%r{Unknown ticket distribution mode}))
+        expect(ticket.reload.owner_id).to eq(n1_user.id)
+      end
+    end
   end
 
   describe 'entry by trigger' do

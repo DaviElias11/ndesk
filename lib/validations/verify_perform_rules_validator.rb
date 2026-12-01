@@ -64,16 +64,19 @@ class Validations::VerifyPerformRulesValidator < ActiveModel::EachValidator
 
   # The scheduler editor does not offer the action: a job runs it on many tickets at once, outside the locks of a macro.
   def check_distribution_performer(record, value)
-    return if value['distribution.ticket_distribution'].nil?
+    return if !value.key?('distribution.ticket_distribution')
     return if record.is_a?(Macro) || record.is_a?(Trigger)
 
     record.errors.add :base, __('The ticket distribution action can only be used in macros and triggers.')
   end
 
+  # A blank value is reported by check_present. Anything other than a hash would only fail when the action runs.
   def check_distribution_mode(record, attribute, value)
+    return if !value.key?('distribution.ticket_distribution')
+
     action = value['distribution.ticket_distribution']
-    return if !action.is_a?(Hash) || action['value'].blank?
-    return if Ticket::PerformChanges::Action::TicketDistribution::MODES.include?(action['value'])
+    return if action.is_a?(Hash) && action['value'].blank?
+    return if action.is_a?(Hash) && Ticket::PerformChanges::Action::TicketDistribution::MODES.include?(action['value'])
 
     add_error(record, attribute, 'distribution.ticket_distribution', 'value')
   end

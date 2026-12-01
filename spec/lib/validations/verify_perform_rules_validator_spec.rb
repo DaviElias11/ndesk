@@ -84,6 +84,29 @@ RSpec.describe Validations::VerifyPerformRulesValidator do
       expect(job).not_to be_valid
       expect(job.errors.full_messages).to include('The ticket distribution action can only be used in macros and triggers.')
     end
+
+    it 'refuses the action without a value in a scheduler job' do
+      job = build(:job, perform: { 'distribution.ticket_distribution' => nil })
+
+      expect(job).not_to be_valid
+      expect(job.errors.full_messages).to include('The ticket distribution action can only be used in macros and triggers.')
+    end
+
+    [nil, 'entry', ['entry'], 1].each do |action_value|
+      it "makes a trigger with the action as #{action_value.inspect} invalid" do
+        trigger = build(:trigger, perform: { 'distribution.ticket_distribution' => action_value })
+
+        expect(trigger).not_to be_valid
+        expect(trigger.errors.full_messages.join).to include('distribution.ticket_distribution, value')
+      end
+
+      it "makes a macro with the action as #{action_value.inspect} invalid" do
+        macro = build(:macro, perform: { 'distribution.ticket_distribution' => action_value })
+
+        expect(macro).not_to be_valid
+        expect(macro.errors.full_messages.join).to include('distribution.ticket_distribution, value')
+      end
+    end
   end
 
   context 'when validating presence with precondition' do

@@ -27,8 +27,9 @@ class Ticket::PerformChanges::Action::TicketDistribution < Ticket::PerformChange
 
   private
 
+  # The validator refuses anything but a hash, but a trigger saved before it may still hold another value.
   def mode
-    execution_data['value']
+    execution_data['value'] if execution_data.is_a?(Hash)
   end
 
   def config
