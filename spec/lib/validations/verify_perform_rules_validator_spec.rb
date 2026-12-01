@@ -85,11 +85,14 @@ RSpec.describe Validations::VerifyPerformRulesValidator do
       expect(job.errors.full_messages).to include('The ticket distribution action can only be used in macros and triggers.')
     end
 
-    it 'refuses the action without a value in a scheduler job' do
-      job = build(:job, perform: { 'distribution.ticket_distribution' => nil })
+    # The API shows the last base error: a job gets the one that explains the refusal, whatever the value.
+    [nil, { 'value' => 'foo' }].each do |action_value|
+      it "refuses the action as #{action_value.inspect} in a scheduler job with the performer error only" do
+        job = build(:job, perform: { 'distribution.ticket_distribution' => action_value })
 
-      expect(job).not_to be_valid
-      expect(job.errors.full_messages).to include('The ticket distribution action can only be used in macros and triggers.')
+        expect(job).not_to be_valid
+        expect(job.errors.full_messages).to eq(['The ticket distribution action can only be used in macros and triggers.'])
+      end
     end
 
     [nil, 'entry', ['entry'], 1].each do |action_value|

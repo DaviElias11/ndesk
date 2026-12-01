@@ -216,16 +216,29 @@ RSpec.describe Ticket::PerformChanges::Action::TicketDistribution, :aggregate_fa
       expect(ticket.reload.owner_id).to eq(n1_user.id)
     end
 
-    # A trigger saved before the validator refused it: the triggers after it still have to run.
+    # A trigger saved before the validator refused anything but a hash.
     [nil, ['handover']].each do |execution_data|
       it "logs and returns false when the action data is #{execution_data.inspect}" do
         allow(Rails.logger).to receive(:error).and_call_original
-        action = described_class.new(ticket, execution_data, { performable: macro, origin: 'trigger', context_data: nil, user_id: n1_user.id })
+        trigger = Trigger.find_by(name: 'Distribuição — Entrada')
+        action  = described_class.new(ticket, execution_data, { performable: trigger, origin: 'trigger', context_data: nil, user_id: n1_user.id })
 
         expect(action.execute).to be(false)
         expect(Rails.logger).to have_received(:error).with(match(%r{Unknown ticket distribution mode}))
         expect(ticket.reload.owner_id).to eq(n1_user.id)
       end
+    end
+
+    it 'lets the triggers after a trigger saved with the action as nil run' do
+      high = Ticket::Priority.find_by(name: '3 high')
+      create(:trigger, name: '0 distribution saved before the validator')
+        .update_columns(perform: { 'distribution.ticket_distribution' => nil })
+      create(:trigger, name: '1 after it', perform: { 'ticket.priority_id' => { 'value' => high.id.to_s } })
+
+      created = create(:ticket, group:, owner: n1_user)
+      TransactionDispatcher.commit
+
+      expect(created.reload.priority_id).to eq(high.id)
     end
   end
 
