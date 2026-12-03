@@ -272,7 +272,11 @@ Uma ação nova de `perform_changes`, configurável em macros e triggers, com um
 
 ### 6.3 Recusa da macro
 
-- Só no modo Repasse e só quando falta complexidade.
+- Só no modo Repasse e só quando falta complexidade, com uma exceção: a macro cuja ação de distribuição está
+  fora do formato (não é Hash, ou o modo é desconhecido; só nasce de chamada direta à API antes do validador de
+  `perform`) é recusada em qualquer modo, pela mesma mecânica, com a mensagem "A ação de distribuição de
+  atendimentos desta macro é inválida. Peça a um administrador para corrigir a macro." Em trigger, o mesmo dado
+  só fica no log e não distribui. **(decisão do usuário, 03/12/2026, pós-QA)**
 - A ação levanta `Exceptions::UnprocessableEntity` com uma mensagem traduzível ("Preencha a complexidade
   antes de repassar"). O `with_lock` do controller desfaz tudo: campos, artigo e dono. O cliente não recebe
   nada.
@@ -397,6 +401,7 @@ rollback: guardar num cofre (nunca no git), apagar do Downloads e trocar o token
 |---|---|
 | Repasse sem complexidade | Macro recusada, aviso fixo, nada gravado (tags da macro ficam). |
 | Macro em lote com algum ticket sem complexidade | Lote inteiro recusado, com a mensagem visível. |
+| Macro com a ação fora do formato (gravada antes do validador) | Recusada em qualquer modo, aviso fixo, nada gravado; em lote, o lote inteiro. Trigger com o mesmo dado: log, sem distribuição, e os triggers seguintes rodam. |
 | Macro reaplicada num ticket que já está com um N2 do rodízio | Dono mantido. |
 | Nenhum N2 no rodízio no repasse | Macro passa, dono não muda, nota interna, notificação no sino para quem repassou; depois, atribuição manual. |
 | Nenhum N2 no rodízio na reabertura | Vai para o N1 pela Entrada, nota interna, notificação no sino. |
