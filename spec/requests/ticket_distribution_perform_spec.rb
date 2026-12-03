@@ -39,6 +39,7 @@ RSpec.describe 'Ticket distribution action in the perform', :aggregate_failures,
       put "/api/v1/triggers/#{trigger.id}", params: { active: false }, as: :json
 
       expect(response).to have_http_status(:unprocessable_entity)
+      expect(json_response['error_human']).to eq("The required 'perform' value for distribution.ticket_distribution, value is missing!")
       expect(trigger.reload.active).to be(true)
 
       put "/api/v1/triggers/#{trigger.id}", params: { perform: { 'ticket.title' => { value: 'x' } } }, as: :json

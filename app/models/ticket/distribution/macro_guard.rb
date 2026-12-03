@@ -9,10 +9,8 @@ module Ticket::Distribution::MacroGuard
     macro.present? && macro.perform.key?(ACTION)
   end
 
-  # The mode only counts when the action is a hash, as in Ticket::PerformChanges::Action::TicketDistribution#mode.
   def self.mode_of(macro)
-    action = macro.perform[ACTION]
-    action['value'] if action.is_a?(Hash)
+    Ticket::PerformChanges::Action::TicketDistribution.mode_of(macro.perform[ACTION])
   end
 
   def self.invalid_mode?(macro)

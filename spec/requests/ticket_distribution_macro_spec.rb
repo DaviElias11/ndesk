@@ -58,9 +58,10 @@ RSpec.describe 'Ticket distribution macros', :aggregate_failures, db_strategy: :
 
     it 'refuses a macro saved with an invalid action and writes nothing' do
       ticket.update!(complexidades: 'moderado')
+      invalid = legacy_macro(nil)
       EventBuffer.reset('transaction')
 
-      expect { put "/api/v1/tickets/#{ticket.id}", params: params.merge('macro.id' => legacy_macro(nil).id), as: :json }
+      expect { put "/api/v1/tickets/#{ticket.id}", params: params.merge('macro.id' => invalid.id), as: :json }
         .not_to change(Ticket::Article, :count)
 
       expect(response).to have_http_status(:unprocessable_entity)

@@ -248,11 +248,15 @@ RSpec.describe Gql::Mutations::Ticket::Update, :aggregate_failures, type: :graph
         it 'returns the message of the refusal and writes nothing when the macro has the action saved as invalid' do
           macro.update_columns(perform: { 'distribution.ticket_distribution' => nil })
           ticket.update!(complexidades: 'moderado')
+          original_title = ticket.title
+          vars = variables.merge(input: input_payload.merge(article: { body: 'dummy', type: 'note' }))
+          EventBuffer.reset('transaction')
 
-          expect { gql.execute(query, variables:) }.not_to change(Ticket::Article, :count)
+          expect { gql.execute(query, variables: vars) }.not_to change(Ticket::Article, :count)
 
           expect(gql.result.error_message).to eq('The ticket distribution action of this macro is invalid. Ask an administrator to fix the macro.')
-          expect(ticket.reload.owner_id).to eq(agent.id)
+          expect(ticket.reload).to have_attributes(owner_id: agent.id, title: original_title)
+          expect(EventBuffer.list('transaction')).to be_empty
         end
       end
 

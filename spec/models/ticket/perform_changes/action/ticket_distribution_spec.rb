@@ -220,11 +220,13 @@ RSpec.describe Ticket::PerformChanges::Action::TicketDistribution, :aggregate_fa
     # A macro saved before the validator refused anything but a valid mode: it must not fail silently, the agent clicked it.
     [nil, ['handover'], { 'value' => 'foo' }].each do |execution_data|
       it "refuses a macro with the action saved as #{execution_data.inspect} and keeps the owner" do
+        allow(Rails.logger).to receive(:error).and_call_original
         legacy_macro = create(:macro, perform: { 'ticket.title' => { 'value' => 'x' } })
         legacy_macro.update_columns(perform: { 'distribution.ticket_distribution' => execution_data })
 
         expect { apply_macro(ticket, legacy_macro, n1_user) }
           .to raise_error(Ticket::Distribution::InvalidModeError) { |e| expect(e.entity).to eq('ticket_distribution.invalid_mode') }
+        expect(Rails.logger).to have_received(:error).with(match(%r{Unknown ticket distribution mode .* in macro .*refusing ticket}))
         expect(ticket.reload.owner_id).to eq(n1_user.id)
       end
     end

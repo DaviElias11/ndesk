@@ -5,13 +5,18 @@
 class Ticket::PerformChanges::Action::TicketDistribution < Ticket::PerformChanges::Action
   MODES = %w[entry handover reopening].freeze
 
+  # The validator refuses anything but a hash, but data saved before it may still hold another value.
+  def self.mode_of(execution_data)
+    execution_data['value'] if execution_data.is_a?(Hash)
+  end
+
   def self.phase
     :before_save
   end
 
   def execute(...)
     if MODES.exclude?(mode)
-      Rails.logger.error "Unknown ticket distribution mode #{mode.inspect} in #{origin} #{performable.try(:name)}, skipping ticket #{id}."
+      Rails.logger.error "Unknown ticket distribution mode #{mode.inspect} in #{origin} #{performable.try(:name)}, #{origin == 'macro' ? 'refusing' : 'skipping'} ticket #{id}."
 
       # A trigger goes on with the chain. In a macro the agent clicked it, and has to know it did not happen.
       raise Ticket::Distribution::InvalidModeError if origin == 'macro'
@@ -31,9 +36,8 @@ class Ticket::PerformChanges::Action::TicketDistribution < Ticket::PerformChange
 
   private
 
-  # The validator refuses anything but a hash, but a trigger saved before it may still hold another value.
   def mode
-    execution_data['value'] if execution_data.is_a?(Hash)
+    self.class.mode_of(execution_data)
   end
 
   def config
