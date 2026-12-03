@@ -17166,6 +17166,10 @@ msgstr ""
 msgid "The ticket distribution action can only be used in macros and triggers."
 msgstr ""
 
+#: app/models/ticket/distribution/invalid_mode_error.rb:9
+msgid "The ticket distribution action of this macro is invalid. Ask an administrator to fix the macro."
+msgstr ""
+
 #: app/controllers/ticket_distribution_controller.rb:57
 msgid "The ticket distribution configuration has an invalid format."
 msgstr ""

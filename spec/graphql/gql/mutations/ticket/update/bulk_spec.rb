@@ -160,6 +160,23 @@ RSpec.describe Gql::Mutations::Ticket::Update::Bulk, :aggregate_failures, type: 
           expect(Ticket::Distribution::Lock).not_to have_received(:lock_tickets!)
         end
 
+        it 'refuses the whole batch before writing anything when the macro has the action saved as invalid' do
+          macro.update_columns(perform: { 'distribution.ticket_distribution' => nil })
+          variables
+          EventBuffer.reset('transaction')
+          allow(Ticket::Distribution::Lock).to receive(:lock_tickets!).and_call_original
+
+          gql.execute(query, variables:)
+
+          message = 'The ticket distribution action of this macro is invalid. Ask an administrator to fix the macro.'
+          expect(gql.result.data).to eq({
+            success: nil,
+            errors:  [ticket1, ticket2].map { |t| { failedTicket: { id: gql.id(t) }, message:, errorType: Ticket::Distribution::InvalidModeError.to_s } },
+          }.with_indifferent_access)
+          expect_nothing_written
+          expect(Ticket::Distribution::Lock).not_to have_received(:lock_tickets!)
+        end
+
         it 'refuses before writing anything when a ticket lost its complexity by the time of the lock' do
           variables
           EventBuffer.reset('transaction')

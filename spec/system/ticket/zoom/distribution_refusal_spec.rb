@@ -36,4 +36,29 @@ RSpec.describe 'Ticket zoom > Distribution refusal', :aggregate_failures, authen
 
     expect(page).to have_no_css('.noty_message', text: 'Fill in the complexity before handing over.')
   end
+
+  context 'with a macro saved before the validator, with an invalid action' do
+    let(:message) { 'The ticket distribution action of this macro is invalid. Ask an administrator to fix the macro.' }
+
+    before { macro.update_columns(perform: { 'distribution.ticket_distribution' => nil }) }
+
+    it 'keeps the notice until it is clicked and does not change the owner' do
+      ticket.update!(complexidades: 'moderado')
+      visit "ticket/zoom/#{ticket.id}"
+
+      find('.js-openDropdownMacro').click
+      find(:macro, macro.id).click
+
+      expect(page).to have_css('.noty_message', text: message)
+
+      sleep 5
+
+      expect(page).to have_css('.noty_message', text: message)
+      expect(ticket.reload.owner_id).to eq(n1_user.id)
+
+      find('.noty_message', text: message).click
+
+      expect(page).to have_no_css('.noty_message', text: message)
+    end
+  end
 end

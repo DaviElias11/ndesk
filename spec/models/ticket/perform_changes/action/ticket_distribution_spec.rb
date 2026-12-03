@@ -207,13 +207,26 @@ RSpec.describe Ticket::PerformChanges::Action::TicketDistribution, :aggregate_fa
   end
 
   describe 'unknown mode' do
-    it 'logs and returns false' do
+    it 'logs and returns false in a trigger' do
       allow(Rails.logger).to receive(:error).and_call_original
-      action = described_class.new(ticket, { 'value' => 'foo' }, { performable: macro, origin: 'macro', context_data: nil, user_id: n1_user.id })
+      trigger = Trigger.find_by(name: 'Distribuição — Entrada')
+      action  = described_class.new(ticket, { 'value' => 'foo' }, { performable: trigger, origin: 'trigger', context_data: nil, user_id: n1_user.id })
 
       expect(action.execute).to be(false)
       expect(Rails.logger).to have_received(:error).with(match(%r{foo}))
       expect(ticket.reload.owner_id).to eq(n1_user.id)
+    end
+
+    # A macro saved before the validator refused anything but a valid mode: it must not fail silently, the agent clicked it.
+    [nil, ['handover'], { 'value' => 'foo' }].each do |execution_data|
+      it "refuses a macro with the action saved as #{execution_data.inspect} and keeps the owner" do
+        legacy_macro = create(:macro, perform: { 'ticket.title' => { 'value' => 'x' } })
+        legacy_macro.update_columns(perform: { 'distribution.ticket_distribution' => execution_data })
+
+        expect { apply_macro(ticket, legacy_macro, n1_user) }
+          .to raise_error(Ticket::Distribution::InvalidModeError) { |e| expect(e.entity).to eq('ticket_distribution.invalid_mode') }
+        expect(ticket.reload.owner_id).to eq(n1_user.id)
+      end
     end
 
     # A trigger saved before the validator refused anything but a hash.

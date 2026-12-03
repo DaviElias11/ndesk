@@ -28035,6 +28035,9 @@ msgstr "O interruptor só aceita verdadeiro ou falso."
 msgid "The ticket distribution action can only be used in macros and triggers."
 msgstr "A ação de distribuição de atendimentos só pode ser usada em macros e gatilhos."
 
+msgid "The ticket distribution action of this macro is invalid. Ask an administrator to fix the macro."
+msgstr "A ação de distribuição de atendimentos desta macro é inválida. Peça a um administrador para corrigir a macro."
+
 msgid "The ticket distribution configuration has an invalid format."
 msgstr "A configuração da distribuição de atendimentos está em um formato inválido."
 

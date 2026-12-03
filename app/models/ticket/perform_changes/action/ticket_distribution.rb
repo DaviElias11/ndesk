@@ -12,6 +12,10 @@ class Ticket::PerformChanges::Action::TicketDistribution < Ticket::PerformChange
   def execute(...)
     if MODES.exclude?(mode)
       Rails.logger.error "Unknown ticket distribution mode #{mode.inspect} in #{origin} #{performable.try(:name)}, skipping ticket #{id}."
+
+      # A trigger goes on with the chain. In a macro the agent clicked it, and has to know it did not happen.
+      raise Ticket::Distribution::InvalidModeError if origin == 'macro'
+
       return false
     end
 

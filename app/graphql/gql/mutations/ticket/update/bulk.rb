@@ -21,7 +21,7 @@ module Gql::Mutations
 
       # Refused before the first write, not by the action in the middle of the batch: the rollback would undo the writes of
       # the previous tickets, but their events would stay in the EventBuffer and be dispatched at the end of the request.
-      errors = complexity_missing_errors(macro, tickets, input)
+      errors = invalid_mode_errors(macro, tickets).presence || complexity_missing_errors(macro, tickets, input)
       return { errors: } if errors.any?
 
       execute_transaction(tickets, macro:, input:) do |ticket|
@@ -53,6 +53,14 @@ module Gql::Mutations
     end
 
     private
+
+    def invalid_mode_errors(macro, tickets)
+      return [] if !::Ticket::Distribution::MacroGuard.invalid_mode?(macro)
+
+      error = ::Ticket::Distribution::InvalidModeError.new
+
+      tickets.map { |ticket| { failed_ticket: ticket, message: error.message, error_type: error.class.to_s } }
+    end
 
     def complexity_missing_errors(macro, tickets, input)
       ::Ticket::Distribution::MacroGuard.tickets_missing_complexity(macro, tickets, input:).map do |ticket|

@@ -244,6 +244,16 @@ RSpec.describe Gql::Mutations::Ticket::Update, :aggregate_failures, type: :graph
           expect(gql.result.error_message).to eq('Fill in the complexity before handing over.')
           expect(ticket.reload.owner_id).to eq(agent.id)
         end
+
+        it 'returns the message of the refusal and writes nothing when the macro has the action saved as invalid' do
+          macro.update_columns(perform: { 'distribution.ticket_distribution' => nil })
+          ticket.update!(complexidades: 'moderado')
+
+          expect { gql.execute(query, variables:) }.not_to change(Ticket::Article, :count)
+
+          expect(gql.result.error_message).to eq('The ticket distribution action of this macro is invalid. Ask an administrator to fix the macro.')
+          expect(ticket.reload.owner_id).to eq(agent.id)
+        end
       end
 
       context 'when moving the ticket into a group with only :change permission' do

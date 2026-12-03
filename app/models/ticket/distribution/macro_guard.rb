@@ -9,10 +9,20 @@ module Ticket::Distribution::MacroGuard
     macro.present? && macro.perform.key?(ACTION)
   end
 
+  # The mode only counts when the action is a hash, as in Ticket::PerformChanges::Action::TicketDistribution#mode.
+  def self.mode_of(macro)
+    action = macro.perform[ACTION]
+    action['value'] if action.is_a?(Hash)
+  end
+
+  def self.invalid_mode?(macro)
+    distributes?(macro) && Ticket::PerformChanges::Action::TicketDistribution::MODES.exclude?(mode_of(macro))
+  end
+
   # The complexity the macro itself writes replaces the one of the ticket, also when it clears it. So does the one in
   # the input of the same request (the attributes assigned to each ticket before the macro runs), unless the macro writes one.
   def self.tickets_missing_complexity(macro, tickets, input: {})
-    return [] if !distributes?(macro) || macro.perform.dig(ACTION, 'value') != 'handover'
+    return [] if !distributes?(macro) || mode_of(macro) != 'handover'
 
     config = Ticket::Distribution::Config.current
     return tickets.to_a if !config.complexity_attribute_present?

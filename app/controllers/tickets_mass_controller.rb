@@ -20,10 +20,16 @@ class TicketsMassController < ApplicationController
       return
     end
 
+    if Ticket::Distribution::MacroGuard.invalid_mode?(macro)
+      render_distribution_refusal(Ticket::Distribution::InvalidModeError.new, @tickets)
+
+      return
+    end
+
     missing_complexity = Ticket::Distribution::MacroGuard.tickets_missing_complexity(macro, @tickets)
 
     if missing_complexity.any?
-      render_complexity_missing(missing_complexity)
+      render_distribution_refusal(Ticket::Distribution::ComplexityMissingError.new, missing_complexity)
 
       return
     end
@@ -72,9 +78,7 @@ class TicketsMassController < ApplicationController
 
   # Refused before the first write, not by the action in the middle of the batch: the rollback would undo the writes of
   # the previous tickets, but their events would stay in the EventBuffer and be dispatched by the next request of the thread.
-  def render_complexity_missing(tickets)
-    error = Ticket::Distribution::ComplexityMissingError.new
-
+  def render_distribution_refusal(error, tickets)
     render json: {
       error:                error.message,
       error_human:          error.message,
@@ -93,7 +97,7 @@ class TicketsMassController < ApplicationController
       missing_complexity = Ticket::Distribution::MacroGuard.tickets_missing_complexity(macro, tickets)
 
       if missing_complexity.any?
-        render_complexity_missing(missing_complexity)
+        render_distribution_refusal(Ticket::Distribution::ComplexityMissingError.new, missing_complexity)
 
         next
       end

@@ -5,8 +5,9 @@ require 'rails_helper'
 RSpec.describe 'Ticket distribution macros', :aggregate_failures, db_strategy: :reset, type: :request do
   include_context 'with ticket distribution complexity'
 
-  let(:group)      { create(:group) }
-  let(:open_state) { Ticket::State.find_by(name: 'open') }
+  let(:group)        { create(:group) }
+  let(:invalid_mode) { 'The ticket distribution action of this macro is invalid. Ask an administrator to fix the macro.' }
+  let(:open_state)   { Ticket::State.find_by(name: 'open') }
   # A recent last_login: the first login writes it, and that User event would be in the EventBuffer the examples check.
   let!(:n1)        { create(:ticket_distribution_member, :n1, user: create(:agent, groups: [group], last_login: Time.zone.now)) }
   let!(:n2_a)      { create(:ticket_distribution_member, user: create(:agent, groups: [group])) }
@@ -23,6 +24,11 @@ RSpec.describe 'Ticket distribution macros', :aggregate_failures, db_strategy: :
   let(:macro) { create(:macro, perform: distribution_perform) }
 
   before { authenticated_as(n1.user) }
+
+  # A macro saved before the validator refused anything but a valid mode.
+  def legacy_macro(action)
+    create(:macro, perform: { 'ticket.title' => { 'value' => 'x' } }).tap { |m| m.update_columns(perform: { 'distribution.ticket_distribution' => action }) }
+  end
 
   def article_counts
     [ticket, filled].map { |target| Ticket::Article.where(ticket_id: target.id).count }
@@ -46,6 +52,20 @@ RSpec.describe 'Ticket distribution macros', :aggregate_failures, db_strategy: :
       expect(response).to have_http_status(:unprocessable_entity)
       expect(json_response).to include('error_human'          => 'Fill in the complexity before handing over.',
                                        'unprocessable_entity' => 'ticket_distribution.complexity_missing')
+      expect(ticket.reload.owner_id).to eq(n1.user_id)
+      expect(EventBuffer.list('transaction')).to be_empty
+    end
+
+    it 'refuses a macro saved with an invalid action and writes nothing' do
+      ticket.update!(complexidades: 'moderado')
+      EventBuffer.reset('transaction')
+
+      expect { put "/api/v1/tickets/#{ticket.id}", params: params.merge('macro.id' => legacy_macro(nil).id), as: :json }
+        .not_to change(Ticket::Article, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json_response).to include('error_human'          => invalid_mode,
+                                       'unprocessable_entity' => 'ticket_distribution.invalid_mode')
       expect(ticket.reload.owner_id).to eq(n1.user_id)
       expect(EventBuffer.list('transaction')).to be_empty
     end
@@ -81,6 +101,27 @@ RSpec.describe 'Ticket distribution macros', :aggregate_failures, db_strategy: :
       expect(n2_a.reload.last_assigned_at).to be_nil
       expect(EventBuffer.list('transaction')).to be_empty
       expect(Ticket::Distribution::Lock).not_to have_received(:lock_tickets!)
+    end
+
+    [nil, ['handover']].each do |action|
+      it "refuses the whole batch before writing anything when the macro has the action saved as #{action.inspect}" do
+        filled
+        invalid = legacy_macro(action)
+        EventBuffer.reset('transaction')
+        allow(Ticket::Distribution::Lock).to receive(:lock_tickets!).and_call_original
+
+        expect { post '/api/v1/tickets/mass_macro', params: { macro_id: invalid.id, ticket_ids: [filled.id, ticket.id] }, as: :json }
+          .not_to change { article_counts }
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(json_response).to include('error'                => invalid_mode,
+                                         'error_human'          => invalid_mode,
+                                         'unprocessable_entity' => 'ticket_distribution.invalid_mode',
+                                         'ticket_ids'           => [filled.id, ticket.id])
+        expect([ticket.reload.owner_id, filled.reload.owner_id]).to eq([n1.user_id, n1.user_id])
+        expect(EventBuffer.list('transaction')).to be_empty
+        expect(Ticket::Distribution::Lock).not_to have_received(:lock_tickets!)
+      end
     end
 
     it 'sends tickets with the same load to different N2, the second one seeing the load of the first' do
