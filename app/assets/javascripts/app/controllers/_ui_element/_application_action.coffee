@@ -278,6 +278,9 @@ class App.UiElement.ApplicationAction
     else
 
       for groupAndAttribute, meta of params[attribute.name]
+        # Stored data can be out of shape (e.g. null); the row then opens as a new one.
+        meta = {} if !_.isObject(meta)
+
         # Skip unknown attributes.
         continue if attribute.skip_unknown_attributes and !_.includes(_.keys(elements), groupAndAttribute)
 
@@ -493,6 +496,12 @@ class App.UiElement.ApplicationAction
       config.multiple = false
       config.default = undefined
       config.nulloption = config.null
+
+      # A stored distribution action without a valid mode must not preselect one; the admin has to choose.
+      if groupAndAttribute is 'distribution.ticket_distribution' && _.has(attribute.value, groupAndAttribute)
+        if !_.includes(_.map(config.options, 'value'), config.value)
+          config.nulloption = true
+          config.value = ''
       if config.tag is 'multiselect' || config.tag is 'multi_tree_select'
         config.multiple = true
       if config.tag is 'checkbox'
