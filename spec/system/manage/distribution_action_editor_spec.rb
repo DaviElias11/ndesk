@@ -61,6 +61,26 @@ RSpec.describe 'Manage > Distribution action editor', :aggregate_failures, authe
       end
     end
 
+    context 'when the action is stored with an unknown mode' do
+      let(:stored) { { 'value' => 'foo' } }
+
+      it 'opens without a mode selected' do
+        open_editor('macros', macro)
+
+        in_modal { expect(distribution_select.value).to eq('') }
+      end
+    end
+
+    context 'when the action is stored as text' do
+      let(:stored) { 'entry' }
+
+      it 'opens without a mode selected' do
+        open_editor('macros', macro)
+
+        in_modal { expect(distribution_select.value).to eq('') }
+      end
+    end
+
     context 'when the action is stored with a valid mode' do
       let(:stored) { { 'value' => 'handover' } }
 
@@ -72,6 +92,28 @@ RSpec.describe 'Manage > Distribution action editor', :aggregate_failures, authe
           expect(distribution_select).to have_no_css("option[value='']")
         end
       end
+    end
+  end
+
+  context 'with a macro without the action' do
+    let!(:macro) { create(:macro, perform: { 'ticket.priority_id' => { 'value' => '1' } }) }
+
+    it 'adds the action as a new row with the first mode preselected and saves a valid Hash' do
+      open_editor('macros', macro)
+
+      in_modal do
+        find('.js-add').click
+        all('.js-filterElement').last.find('.js-attributeSelector select').select('Ticket Distribution')
+
+        select = all('.js-filterElement').last.find('.js-value select')
+
+        expect(select.value).to eq('entry')
+        expect(select).to have_no_css("option[value='']")
+
+        click_on 'Submit'
+      end
+
+      wait.until { macro.reload.perform[action] == { 'value' => 'entry' } }
     end
   end
 

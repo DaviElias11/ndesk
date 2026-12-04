@@ -278,7 +278,8 @@ class App.UiElement.ApplicationAction
     else
 
       for groupAndAttribute, meta of params[attribute.name]
-        # Stored data can be out of shape (e.g. null); the row then opens as a new one.
+        # Stored data can be out of shape (e.g. null); the row is built with empty meta instead of failing. The
+        # distribution action still sees its stored key in buildValue and opens with the empty option.
         meta = {} if !_.isObject(meta)
 
         # Skip unknown attributes.
