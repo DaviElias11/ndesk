@@ -287,7 +287,8 @@ Uma ação nova de `perform_changes`, configurável em macros e triggers, com um
   `submitPost`). **Para este erro**, o aviso fica até a pessoa fechar; os outros erros de save não mudam.
   Como identificar o erro (código, chave no JSON) fica com o builder. Vale também para a macro em lote.
 - Efeito colateral aceito: as tags da macro são gravadas via API antes do envio e **não** são desfeitas. Se o
-  N1 reaplica a macro, a repetição é inofensiva; se não reaplica, as tags ficam erradas até alguém corrigir.
+  N1 reaplica a macro, a repetição é inofensiva; se não reaplica, as tags ficam erradas até alguém corrigir. O
+  mesmo vale para seguir ou deixar de seguir o ticket (`ticket.subscribe`/`ticket.unsubscribe`), nas duas recusas.
 - Em trigger, a ação **nunca** levanta erro: usa os fallbacks de §5.4.
 
 ### 6.4 Payload do webhook e Discord
@@ -401,7 +402,7 @@ rollback: guardar num cofre (nunca no git), apagar do Downloads e trocar o token
 |---|---|
 | Repasse sem complexidade | Macro recusada, aviso fixo, nada gravado (tags da macro ficam). |
 | Macro em lote com algum ticket sem complexidade | Lote inteiro recusado, com a mensagem visível. |
-| Macro com a ação fora do formato (gravada antes do validador) | Recusada em qualquer modo, aviso fixo, nada gravado; em lote, o lote inteiro. Trigger com o mesmo dado: log, sem distribuição, e os triggers seguintes rodam. |
+| Macro com a ação fora do formato (gravada antes do validador) | Recusada em qualquer modo, aviso fixo, nada gravado no ticket (tags e seguir da macro ficam); em lote, o lote inteiro. Trigger com o mesmo dado: log, sem distribuição, e os triggers seguintes rodam. |
 | Macro reaplicada num ticket que já está com um N2 do rodízio | Dono mantido. |
 | Nenhum N2 no rodízio no repasse | Macro passa, dono não muda, nota interna, notificação no sino para quem repassou; depois, atribuição manual. |
 | Nenhum N2 no rodízio na reabertura | Vai para o N1 pela Entrada, nota interna, notificação no sino. |
