@@ -76,23 +76,14 @@ RSpec.describe 'Manage > Distribution action editor', :aggregate_failures, authe
   end
 
   context 'with a trigger' do
-    # The trigger list itself cannot render a trigger with a non-Hash action (the server answers 500 while listing),
-    # so the shared editor is rendered the way the trigger form does it.
-    it 'renders the editor without error when the action is stored as nil' do
-      visit '/'
+    let!(:trigger) { create(:trigger, perform: { 'ticket.priority_id' => { 'value' => '1' } }) }
 
-      value = page.evaluate_async_script(<<~JS, action)
-        var done = arguments[arguments.length - 1], action = arguments[0]
-        try {
-          var params = { perform: {} }
-          params.perform[action] = null
-          var item = App.UiElement.ticket_perform_action.render(
-            { name: 'perform', trigger: true, ticket_distribution: true, null: true, value: params.perform }, params)
-          done(item.find('.js-value select').val())
-        } catch (e) { done('error: ' + e.message) }
-      JS
+    it 'opens the editor from the list when the action is stored as nil' do
+      trigger.update_columns(perform: { action => nil })
 
-      expect(value).to eq('')
+      open_editor('trigger', trigger)
+
+      in_modal { expect(distribution_select.value).to eq('') }
     end
   end
 end
